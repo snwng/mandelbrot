@@ -2,13 +2,15 @@
 #include <math.h>
 #include <stdio.h>
 
-#define XRES 1080
-#define YRES 1080
-#define ITER 80
-#define DEFAULT_XMIN -2
-#define DEFAULT_XMAX 2
-#define DEFAULT_YMIN -2
-#define DEFAULT_YMAX 2
+#define ITER 37
+#define CONVERGENCE_RADIUS 64
+#define XMIN -2
+#define XMAX 1
+#define YMIN -1.25
+#define YMAX 1.25
+#define SCALE 500
+#define XRES (int)(SCALE * (XMAX - XMIN))
+#define YRES (int)(SCALE * (YMAX - YMIN))
 
 typedef struct {
     long double x;
@@ -35,7 +37,7 @@ void draw(Rect *domain, SDL_Renderer *ren) {
             pixel.y = (domain->y2 - domain->y1) * (j / (long double)YRES) + domain->y1;
             zn_old.x = 0;
             zn_old.y = 0;
-            while (k < ITER && zn_old.x * zn_old.x + zn_old.y * zn_old.y < 4) {
+            while (k < ITER && zn_old.x * zn_old.x + zn_old.y * zn_old.y < CONVERGENCE_RADIUS * CONVERGENCE_RADIUS) {
                 zn.x = (zn_old.x + zn_old.y) * (zn_old.x - zn_old.y) + pixel.x;
                 zn.y = 2 * zn_old.x * zn_old.y + pixel.y;
                 zn_old.x = zn.x;
@@ -48,13 +50,25 @@ void draw(Rect *domain, SDL_Renderer *ren) {
                 color[2] = 0;
                 color[3] = 255;
             } else {
-                // color[0] = (int)round(k * 255 / (double)ITER);
-                // color[1] = (int)round(k * 255 / (double)ITER);
-                // color[2] = (int)round(k * 175 / (double)ITER) + 80;
+                double log_zn = log(zn.x * zn.x + zn.y * zn.y) / 2.0;
+                double nu = k - log(log_zn / log(CONVERGENCE_RADIUS)) / log(2);
+                double t = nu / (double)ITER;
+                // ====== lerp
+                // color[0] = (int)round(t * 255);
+                // color[1] = (int)round(t * 255);
+                // color[2] = (int)round(t * 175) + 80;
                 // color[3] = 255;
-                color[0] = (int)round(255 * log(k * (M_E - 1) / (double)ITER + 1));
-                color[1] = (int)round(255 * log(k * (M_E - 1) / (double)ITER + 1));
-                color[2] = (int)round(175 * log(k * (M_E - 1) / (double)ITER + 1)) + 80;
+
+                // ====== log
+                // color[0] = (int)round(255 * log(t * (M_E - 1) + 1));
+                // color[1] = (int)round(255 * log(t * (M_E - 1) + 1));
+                // color[2] = (int)round(175 * log(t * (M_E - 1) + 1)) + 80;
+                // color[3] = 255;
+
+                // ===== pow
+                color[0] = (int)(255.0 * pow(t, 3));
+                color[1] = (int)(255.0 * pow(t, 1.2));
+                color[2] = (int)(55.0 + 200.0 * t);
                 color[3] = 255;
             }
             SDL_SetRenderDrawColor(ren, color[0], color[1], color[2], color[3]);
@@ -89,7 +103,7 @@ int main() {
         return 1;
     }
 
-    Rect domain = {.x1 = DEFAULT_XMIN, .y2 = DEFAULT_YMAX, .x2 = DEFAULT_XMAX, .y1 = DEFAULT_YMIN};
+    Rect domain = {.x1 = XMIN, .y2 = YMAX, .x2 = XMAX, .y1 = YMIN};
     int update = 1;
     int running = 1;
     SDL_Event e;
