@@ -1,0 +1,116 @@
+#include <SDL2/SDL.h>
+#include <math.h>
+#include <stdio.h>
+
+#define XRES 1080
+#define YRES 1080
+#define ITER 80
+#define DEFAULT_XMIN -2
+#define DEFAULT_XMAX 2
+#define DEFAULT_YMIN -2
+#define DEFAULT_YMAX 2
+
+typedef struct {
+    long double x;
+    long double y;
+} Cord;
+typedef struct {
+    long double x1;
+    long double x2;
+    long double y1;
+    long double y2;
+} Rect;
+
+void draw(Rect *domain, SDL_Renderer *ren) {
+    int color[4];
+    Cord zn;
+    Cord zn_old;
+    Cord pixel;
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+    SDL_RenderClear(ren);
+    for (int i = 0; i < XRES; i++) {
+        for (int j = 0; j < YRES; j++) {
+            int k = 0;
+            pixel.x = (domain->x2 - domain->x1) * (i / (long double)XRES) + domain->x1;
+            pixel.y = (domain->y2 - domain->y1) * (j / (long double)YRES) + domain->y1;
+            zn_old.x = 0;
+            zn_old.y = 0;
+            while (k < ITER && zn_old.x * zn_old.x + zn_old.y * zn_old.y < 4) {
+                zn.x = (zn_old.x + zn_old.y) * (zn_old.x - zn_old.y) + pixel.x;
+                zn.y = 2 * zn_old.x * zn_old.y + pixel.y;
+                zn_old.x = zn.x;
+                zn_old.y = zn.y;
+                k++;
+            }
+            if (k == ITER) {
+                color[0] = 0;
+                color[1] = 0;
+                color[2] = 0;
+                color[3] = 255;
+            } else {
+                // color[0] = (int)round(k * 255 / (double)ITER);
+                // color[1] = (int)round(k * 255 / (double)ITER);
+                // color[2] = (int)round(k * 175 / (double)ITER) + 80;
+                // color[3] = 255;
+                color[0] = (int)round(255 * log(k * (M_E - 1) / (double)ITER + 1));
+                color[1] = (int)round(255 * log(k * (M_E - 1) / (double)ITER + 1));
+                color[2] = (int)round(175 * log(k * (M_E - 1) / (double)ITER + 1)) + 80;
+                color[3] = 255;
+            }
+            SDL_SetRenderDrawColor(ren, color[0], color[1], color[2], color[3]);
+            SDL_RenderDrawPoint(ren, i, j);
+        }
+    }
+}
+
+int main() {
+
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+        printf("SDL_Init Error: %s\n", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Window *win = SDL_CreateWindow("Mandelbrot fractal", SDL_WINDOWPOS_CENTERED,
+                                       SDL_WINDOWPOS_CENTERED, XRES, YRES,
+                                       SDL_WINDOW_VULKAN);
+
+    if (!win) {
+        printf("SDL_CreateWindow Error: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+
+    if (!ren) {
+        SDL_DestroyWindow(win);
+        printf("SDL_CreateRenderer Error: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    Rect domain = {.x1 = DEFAULT_XMIN, .y2 = DEFAULT_YMAX, .x2 = DEFAULT_XMAX, .y1 = DEFAULT_YMIN};
+    int update = 1;
+    int running = 1;
+    SDL_Event e;
+
+    while (running) {
+        if (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT) {
+                running = 0;
+            }
+        }
+        if (update) {
+            draw(&domain, ren);
+            SDL_RenderPresent(ren);
+            update = 0;
+        }
+        SDL_Delay(10);
+    }
+
+    SDL_DestroyRenderer(ren);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+
+    return 0;
+}
