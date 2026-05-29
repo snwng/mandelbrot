@@ -2,13 +2,13 @@
 #include <math.h>
 #include <stdio.h>
 
-#define ITER 37
+#define ITER 44
 #define CONVERGENCE_RADIUS 64
 #define XMIN -2
 #define XMAX 1
 #define YMIN -1.25
 #define YMAX 1.25
-#define SCALE 500
+#define SCALE 3500
 #define XRES (int)(SCALE * (XMAX - XMIN))
 #define YRES (int)(SCALE * (YMAX - YMIN))
 
@@ -66,9 +66,9 @@ void draw(Rect *domain, SDL_Renderer *ren) {
                 // color[3] = 255;
 
                 // ===== pow
-                color[0] = (int)(255.0 * pow(t, 3));
-                color[1] = (int)(255.0 * pow(t, 1.2));
-                color[2] = (int)(55.0 + 200.0 * t);
+                color[0] = (int)(255.0 * pow(t, 2.3));
+                color[1] = (int)(255.0 * pow(t, 1.1));
+                color[2] = (int)(45.0 + 210.0 * t);
                 color[3] = 255;
             }
             SDL_SetRenderDrawColor(ren, color[0], color[1], color[2], color[3]);
@@ -86,7 +86,7 @@ int main() {
 
     SDL_Window *win = SDL_CreateWindow("Mandelbrot fractal", SDL_WINDOWPOS_CENTERED,
                                        SDL_WINDOWPOS_CENTERED, XRES, YRES,
-                                       SDL_WINDOW_VULKAN);
+                                       SDL_WINDOW_HIDDEN );
 
     if (!win) {
         printf("SDL_CreateWindow Error: %s\n", SDL_GetError());
@@ -104,24 +104,19 @@ int main() {
     }
 
     Rect domain = {.x1 = XMIN, .y2 = YMAX, .x2 = XMAX, .y1 = YMIN};
-    int update = 1;
-    int running = 1;
-    SDL_Event e;
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormat(0, XRES, YRES, 32, SDL_PIXELFORMAT_RGBA8888);
 
-    while (running) {
-        if (SDL_PollEvent(&e)) {
-            if (e.type == SDL_QUIT) {
-                running = 0;
-            }
+    draw(&domain, ren);
+
+    if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_RGBA8888, surface->pixels, surface->pitch)){
+        printf("SDL_RenderReadPixels Error: %s\n", SDL_GetError());
+    } else {
+        if (SDL_SaveBMP(surface, "mandelbrot.bmp")) {
+            printf("SDL_SaveBMP Error: %s\n", SDL_GetError());
         }
-        if (update) {
-            draw(&domain, ren);
-            SDL_RenderPresent(ren);
-            update = 0;
-        }
-        SDL_Delay(10);
     }
 
+    SDL_FreeSurface(surface);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
